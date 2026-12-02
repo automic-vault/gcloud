@@ -60,14 +60,14 @@ for path in BUNDLE.rglob('*.pyc'):
 for name in ('av_store.py', 'bootstrap.py'):
     shutil.copy2(ROOT / 'isotope' / name, resources / name)
 run(sys.executable, '-m', 'unittest', 'discover', '-s', ROOT / 'tests', '-v')
-run('clang++', '-std=c++17', '-mmacosx-version-min=14.0', '-fblocks',
+run('clang++', '-std=c++17', '-mmacosx-version-min=14.4', '-fblocks',
     '-I' + str(python / 'include/python3.13'), ROOT / 'isotope/main.cc',
     '-L' + str(python / 'lib'), '-lpython3.13', '-framework', 'CoreFoundation',
     '-framework', 'Security', '-Wl,-rpath,@executable_path/../Resources/python/lib',
     '-o', contents / 'MacOS/gcloud')
 info = {'CFBundleIdentifier': 'com.automicvault.gcloud', 'CFBundleExecutable': 'gcloud',
         'CFBundlePackageType': 'APPL', 'CFBundleVersion': LOCK['gcloud']['version'],
-        'LSMinimumSystemVersion': '14.0'}
+        'LSMinimumSystemVersion': '14.4'}
 (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
 magic = {b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca'}
 for path in BUNDLE.rglob('*'):

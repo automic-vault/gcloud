@@ -19,6 +19,16 @@ static std::vector<std::string> arguments;
 static std::string target, original_cwd;
 static const char *identity = "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = ZU76A67LGU and identifier \"com.automicvault.gcloud\"";
 
+static int requireVaultPeer(xpc_connection_t connection) {
+  xpc_object_t requirement = xpc_dictionary_create_empty();
+  xpc_dictionary_set_string(requirement, "signing-identifier", "com.automicvault");
+  xpc_dictionary_set_string(requirement, "team-identifier", "ZU76A67LGU");
+  xpc_dictionary_set_int64(requirement, "validation-category", 6); // Developer ID
+  int status = xpc_connection_set_peer_lightweight_code_requirement(connection, requirement);
+  xpc_release(requirement);
+  return status;
+}
+
 static PyObject *fail(const char *message) { PyErr_SetString(PyExc_RuntimeError, message); return nullptr; }
 static bool valid_utf8(const std::string &value) {
   CFStringRef s = CFStringCreateWithBytes(nullptr, (const UInt8 *)value.data(), value.size(), kCFStringEncodingUTF8, false);
@@ -71,8 +81,7 @@ static PyObject *request(PyObject *, PyObject *args) {
     xpc_dictionary_set_value(message, "env_conflicts", conflicts); xpc_release(conflicts);
   }
   xpc_connection_t connection = xpc_connection_create_mach_service("com.automicvault.av2.approval", nullptr, 0);
-  const char *server = "anchor apple generic and certificate leaf[subject.OU] = ZU76A67LGU and identifier \"com.automicvault\"";
-  if (!connection || xpc_connection_set_peer_code_signing_requirement(connection, server) != 0) {
+  if (!connection || requireVaultPeer(connection) != 0) {
     if (connection) xpc_release(connection);
     xpc_release(message); return fail("Cannot authenticate Automic Vault");
   }
