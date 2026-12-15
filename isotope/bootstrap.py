@@ -35,4 +35,13 @@ os.environ['CLOUDSDK_CORE_DISABLE_FILE_LOGGING'] = 'true'
 import av_store
 av_store.install()
 import gcloud
-gcloud.main()
+# Keep the SDK's stdout intact, including configured machine formats.
+show_identity = (sys.argv[1:] in (['--version'], ['version'])
+                 and not os.environ.get('_ARGCOMPLETE')
+                 and sys.stdout.isatty() and sys.stderr.isatty())
+try:
+    gcloud.main()
+except SystemExit as result:
+    if show_identity and result.code in (None, 0):
+        print('Automic Vault Isotope', file=sys.stderr)
+    raise
