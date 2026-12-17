@@ -1,4 +1,5 @@
 """Exercise the real pinned command dispatcher without credentials or network."""
+import json
 import os
 import pathlib
 import shutil
@@ -26,8 +27,11 @@ class CLITests(unittest.TestCase):
             shutil.copy(ROOT / 'isotope' / name, self.root / name)
         self.env = {'HOME': self.temp.name, 'PATH': '/usr/bin:/bin', 'CLOUDSDK_CONFIG': str(self.root / 'config')}
 
-    def run_cli(self, *args, env=None):
-        return subprocess.run([sys.executable, '-I', '-S', '-c', RUNNER, str(self.root / 'bootstrap.py'), *args],
+    def run_cli(self, *args, env=None, terminal=False):
+        runner = RUNNER
+        if terminal:
+            runner = 'import sys; sys.stdout.isatty = sys.stderr.isatty = lambda: True\n' + runner
+        return subprocess.run([sys.executable, '-I', '-S', '-c', runner, str(self.root / 'bootstrap.py'), *args],
                               env=dict(self.env, **(env or {})), capture_output=True, text=True, timeout=30)
 
     def test_version_and_account_listing_need_no_secret(self):
@@ -35,6 +39,24 @@ class CLITests(unittest.TestCase):
             result = self.run_cli(*args)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('unexpected credential', result.stderr)
+
+    def test_version_identity_is_only_a_terminal_diagnostic(self):
+        for args in [('--version',), ('version',)]:
+            with self.subTest(args=args):
+                terminal = self.run_cli(*args, terminal=True)
+                self.assertEqual(terminal.returncode, 0, terminal.stderr)
+                self.assertIn('Google Cloud SDK', terminal.stdout)
+                self.assertNotIn('Automic Vault Isotope', terminal.stdout)
+                self.assertEqual(terminal.stderr.count('Automic Vault Isotope'), 1)
+                redirected = self.run_cli(*args)
+                self.assertEqual(redirected.returncode, 0, redirected.stderr)
+                self.assertNotIn('Automic Vault Isotope', redirected.stdout + redirected.stderr)
+
+    def test_formatted_version_is_unmodified_even_in_terminal(self):
+        result = self.run_cli('version', '--format=json', terminal=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Google Cloud SDK', json.loads(result.stdout))
+        self.assertNotIn('Automic Vault Isotope', result.stdout + result.stderr)
 
     def test_help_does_not_login(self):
         result = self.run_cli('auth', 'login', '--help')
